@@ -90,3 +90,4 @@ export interface EventEmitter {
   off(event: string, listener: (...args: unknown[]) => void): void
   emit(event: string, ...args: unknown[]): void
 }
+

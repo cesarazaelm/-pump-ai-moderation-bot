@@ -86,3 +86,4 @@ git config --global credential.helper osxkeychain
 ### If you get "Repository not found" error:
 - Make sure the repository exists at: https://github.com/cesarazaelm/-pump-ai-moderation-bot
 - Check that you have push access to the repository
+

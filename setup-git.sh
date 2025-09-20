@@ -58,3 +58,4 @@ echo "📝 Or use GitHub CLI if available:"
 echo "gh repo create pump-ai-moderation-bot --public --description 'AI-powered pump.fun chat moderation bot with voice replies and OBS integration'"
 echo ""
 echo "🎯 Repository is ready for GitHub! 🎉"
+

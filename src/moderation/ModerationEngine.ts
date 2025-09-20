@@ -233,3 +233,4 @@ export class ModerationEngine extends EventEmitter {
     return string.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
   }
 }
+

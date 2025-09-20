@@ -124,3 +124,4 @@ echo "   - Enable Projects (for project management)"
 echo "   - Set up branch protection rules (for main branch)"
 echo ""
 echo "🎉 Your Pump AI Moderation Bot is ready for GitHub! 🚀"
+

@@ -1,0 +1,147 @@
+{
+  "name": "Pump AI Moderation Bot",
+  "description": "AI-powered pump.fun chat moderation bot with voice replies and OBS integration",
+  "version": "1.0.0",
+  "folders": [
+    {
+      "name": "Pump AI Moderation Bot",
+      "path": "."
+    }
+  ],
+  "settings": {
+    "typescript.preferences.includePackageJsonAutoImports": "auto",
+    "typescript.suggest.autoImports": true,
+    "typescript.updateImportsOnFileMove.enabled": "always",
+    "editor.formatOnSave": true,
+    "editor.codeActionsOnSave": {
+      "source.fixAll.eslint": "explicit",
+      "source.organizeImports": "explicit"
+    },
+    "files.exclude": {
+      "**/node_modules": true,
+      "**/dist": true,
+      "**/.git": false
+    },
+    "search.exclude": {
+      "**/node_modules": true,
+      "**/dist": true
+    },
+    "typescript.preferences.includePackageJsonAutoImports": "auto",
+    "npm.enableScriptExplorer": true,
+    "npm.scriptExplorerAction": "run",
+    "terminal.integrated.cwd": "${workspaceFolder}"
+  },
+  "extensions": {
+    "recommendations": [
+      "ms-vscode.vscode-typescript-next",
+      "esbenp.prettier-vscode",
+      "ms-vscode.vscode-json",
+      "redhat.vscode-yaml",
+      "ms-vscode.hexeditor",
+      "bradlc.vscode-tailwindcss",
+      "ms-vscode.vscode-eslint"
+    ]
+  },
+  "tasks": {
+    "version": "2.0.0",
+    "tasks": [
+      {
+        "label": "Build Project",
+        "type": "shell",
+        "command": "npm run build",
+        "group": "build",
+        "presentation": {
+          "echo": true,
+          "reveal": "always",
+          "focus": false,
+          "panel": "shared"
+        },
+        "problemMatcher": ["$tsc"]
+      },
+      {
+        "label": "Start Bot",
+        "type": "shell",
+        "command": "npm start",
+        "group": "build",
+        "presentation": {
+          "echo": true,
+          "reveal": "always",
+          "focus": false,
+          "panel": "shared"
+        },
+        "dependsOn": "Build Project"
+      },
+      {
+        "label": "Install Dependencies",
+        "type": "shell",
+        "command": "npm install",
+        "group": "build",
+        "presentation": {
+          "echo": true,
+          "reveal": "always",
+          "focus": false,
+          "panel": "shared"
+        }
+      },
+      {
+        "label": "Clean Build",
+        "type": "shell",
+        "command": "npm run clean",
+        "group": "build",
+        "presentation": {
+          "echo": true,
+          "reveal": "always",
+          "focus": false,
+          "panel": "shared"
+        }
+      },
+      {
+        "label": "Watch Mode",
+        "type": "shell",
+        "command": "npm run dev",
+        "group": "build",
+        "presentation": {
+          "echo": true,
+          "reveal": "always",
+          "focus": false,
+          "panel": "shared"
+        },
+        "isBackground": true
+      }
+    ]
+  },
+  "launch": {
+    "version": "0.2.0",
+    "configurations": [
+      {
+        "name": "Launch Bot",
+        "type": "node",
+        "request": "launch",
+        "program": "${workspaceFolder}/dist/run.js",
+        "console": "integratedTerminal",
+        "env": {
+          "PUMP_ROOM_ID": "YOUR_TOKEN_ADDRESS_HERE",
+          "PUMP_REPLY_ENABLED": "false",
+          "NODE_ENV": "development"
+        },
+        "preLaunchTask": "Build Project"
+      },
+      {
+        "name": "Launch Bot with AI",
+        "type": "node",
+        "request": "launch",
+        "program": "${workspaceFolder}/dist/run.js",
+        "console": "integratedTerminal",
+        "env": {
+          "PUMP_ROOM_ID": "YOUR_TOKEN_ADDRESS_HERE",
+          "PUMP_REPLY_ENABLED": "true",
+          "OPENAI_API_KEY": "YOUR_OPENAI_API_KEY_HERE",
+          "PUMP_REPLY_CHANCE": "0.2",
+          "NODE_ENV": "development"
+        },
+        "preLaunchTask": "Build Project"
+      }
+    ]
+  }
+}
+
