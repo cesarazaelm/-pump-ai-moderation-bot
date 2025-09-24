@@ -2,14 +2,14 @@
  * Pump.fun WebSocket client for real-time chat integration
  */
 
-import WebSocket from 'ws'
 import { EventEmitter } from 'events'
+import WebSocket from 'ws'
 import { ChatMessage, Logger } from '../types/index.js'
 
 export class PumpClient extends EventEmitter {
   private ws: WebSocket | null = null
   private roomId: string
-  private token?: string
+  private token?: string | undefined
   private connected: boolean = false
   private reconnectAttempts: number = 0
   private maxReconnectAttempts: number = 10
@@ -31,7 +31,7 @@ export class PumpClient extends EventEmitter {
     return new Promise((resolve, reject) => {
       try {
         this.logger.info(`Connecting to pump.fun chat room: ${this.roomId}`)
-        
+
         const wsUrl = 'wss://livechat.pump.fun/socket.io/?EIO=4&transport=websocket'
         const headers: Record<string, string> = {
           'Host': 'livechat.pump.fun',
@@ -98,12 +98,12 @@ export class PumpClient extends EventEmitter {
     this.logger.info('Disconnecting from pump.fun')
     this.connected = false
     this.stopPing()
-    
+
     if (this.ws) {
       this.ws.close()
       this.ws = null
     }
-    
+
     this.emit('disconnected')
   }
 
@@ -115,10 +115,10 @@ export class PumpClient extends EventEmitter {
 
     const ackId = this.getNextAckId()
     this.pendingAcks.set(ackId, { event: 'sendMessage', timestamp: Date.now() })
-    
+
     const payload = `42${ackId}["sendMessage",{"roomId":"${this.roomId}","message":"${message.replace(/"/g, '\\"')}"}]`
     this.ws.send(payload)
-    
+
     this.logger.debug(`Sent message: ${message}`)
   }
 
@@ -130,7 +130,7 @@ export class PumpClient extends EventEmitter {
 
     try {
       const url = `https://livechat.pump.fun/chat/moderation/rooms/${encodeURIComponent(this.roomId)}/messages/${encodeURIComponent(messageId)}/delete`
-      
+
       const response = await fetch(url, {
         method: 'POST',
         headers: {
@@ -162,7 +162,7 @@ export class PumpClient extends EventEmitter {
 
   private handleMessage(data: string): void {
     const messageType = data.match(/^(\d+)/)?.[1]
-    
+
     switch (messageType) {
       case '0': // Connect
         this.handleConnect(data)
@@ -202,7 +202,7 @@ export class PumpClient extends EventEmitter {
   private handleConnect(data: string): void {
     const jsonData = data.substring(1)
     const connectData = JSON.parse(jsonData)
-    
+
     if (connectData.pingInterval) {
       this.startPing(connectData.pingInterval)
     }
@@ -212,14 +212,14 @@ export class PumpClient extends EventEmitter {
       timestamp: Date.now(),
       token: this.token
     }
-    
+
     this.send(`40${JSON.stringify(payload)}`)
   }
 
-  private handleConnectedAck(data: string): void {
+  private handleConnectedAck(_data: string): void {
     const joinAckId = this.getNextAckId()
     this.pendingAcks.set(joinAckId, { event: 'joinRoom', timestamp: Date.now() })
-    
+
     this.send(`42${joinAckId}["joinRoom",{"roomId":"${this.roomId}"}]`)
   }
 
@@ -253,7 +253,7 @@ export class PumpClient extends EventEmitter {
     try {
       const ackData = JSON.parse(data.substring(2))
       const eventData = ackData[0]
-      
+
       if (eventData && eventData.messages) {
         this.emit('messageHistory', eventData.messages)
       } else if (Array.isArray(eventData)) {
@@ -268,17 +268,17 @@ export class PumpClient extends EventEmitter {
     try {
       const messageType = data.match(/^(\d+)/)?.[1]
       if (!messageType) return
-      
+
       const ackId = parseInt(messageType.substring(2))
       const pendingAck = this.pendingAcks.get(ackId)
-      
+
       if (pendingAck) {
         this.pendingAcks.delete(ackId)
         this.logger.debug(`Received ack ${messageType} for ${pendingAck.event}`)
       }
-      
+
       const ackData = JSON.parse(data.substring(3))
-      
+
       if (pendingAck?.event === 'joinRoom') {
         this.requestMessageHistory()
       } else if (pendingAck?.event === 'getMessageHistory') {
@@ -294,12 +294,12 @@ export class PumpClient extends EventEmitter {
     }
   }
 
-  private handlePing(data: string): void {
+  private handlePing(_data: string): void {
     this.send('3') // Send pong
     this.lastPong = Date.now()
   }
 
-  private handlePong(data: string): void {
+  private handlePong(_data: string): void {
     this.lastPong = Date.now()
   }
 
@@ -315,14 +315,14 @@ export class PumpClient extends EventEmitter {
       messageType: message.messageType,
       expiresAt: message.expiresAt
     }
-    
+
     this.emit('message', normalizedMessage)
   }
 
   private requestMessageHistory(): void {
     const historyAckId = this.getNextAckId()
     this.pendingAcks.set(historyAckId, { event: 'getMessageHistory', timestamp: Date.now() })
-    
+
     this.send(`42${historyAckId}["getMessageHistory",{"roomId":"${this.roomId}","before":null,"limit":100}]`)
   }
 
@@ -364,9 +364,9 @@ export class PumpClient extends EventEmitter {
 
     this.reconnectAttempts++
     const delay = Math.min(this.reconnectDelay * Math.pow(2, this.reconnectAttempts - 1), 30000)
-    
+
     this.logger.info(`Attempting to reconnect in ${delay}ms (attempt ${this.reconnectAttempts}/${this.maxReconnectAttempts})`)
-    
+
     setTimeout(() => {
       this.connect().catch(error => {
         this.logger.error('Reconnection failed:', error)

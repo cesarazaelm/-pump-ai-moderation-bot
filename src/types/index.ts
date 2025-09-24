@@ -4,17 +4,18 @@
 
 export interface BotConfig {
   roomId: string
-  token?: string
+  token?: string | undefined
   blacklist: string[]
   cooldownSeconds: number
   replyEnabled: boolean
   replyChance: number
-  openaiApiKey?: string
-  ttsLanguage?: string
-  ttsSpeed?: number
-  obsEnabled?: boolean
-  obsWebSocketUrl?: string
-  obsPassword?: string
+  openaiApiKey?: string | undefined
+  ttsLanguage?: string | undefined
+  ttsSpeed?: number | undefined
+  obsEnabled?: boolean | undefined
+  obsWebSocketUrl?: string | undefined
+  obsPassword?: string | undefined
+  heliusApiKey?: string | undefined
 }
 
 export interface ChatMessage {
@@ -54,9 +55,9 @@ export interface VoiceConfig {
 export interface OBSConfig {
   enabled: boolean
   websocketUrl: string
-  password?: string
-  sceneName?: string
-  sourceName?: string
+  password?: string | undefined
+  sceneName?: string | undefined
+  sourceName?: string | undefined
 }
 
 export interface UserCooldown {

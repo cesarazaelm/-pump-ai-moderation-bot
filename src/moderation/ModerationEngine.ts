@@ -3,7 +3,7 @@
  */
 
 import { EventEmitter } from 'events'
-import { ChatMessage, ModerationAction, UserCooldown, Logger } from '../types/index.js'
+import { ChatMessage, Logger, ModerationAction, UserCooldown } from '../types/index.js'
 
 export class ModerationEngine extends EventEmitter {
   private blacklist: string[]
@@ -22,7 +22,7 @@ export class ModerationEngine extends EventEmitter {
     this.blacklist = blacklist.map(word => word.toLowerCase().trim())
     this.cooldownSeconds = cooldownSeconds
     this.logger = logger
-    
+
     // Clean up old cooldowns every 5 minutes
     setInterval(() => {
       this.cleanupCooldowns()
@@ -31,9 +31,9 @@ export class ModerationEngine extends EventEmitter {
 
   public moderateMessage(message: ChatMessage): ModerationAction {
     this.stats.messagesProcessed++
-    
+
     const action = this.analyzeMessage(message)
-    
+
     if (action.type === 'delete') {
       this.stats.messagesDeleted++
       this.logger.info(`Deleting message from ${message.username}: ${message.message}`)
@@ -41,7 +41,7 @@ export class ModerationEngine extends EventEmitter {
       this.stats.warningsIssued++
       this.logger.warn(`Warning issued to ${message.username}: ${action.reason}`)
     }
-    
+
     this.emit('moderationAction', action)
     return action
   }
@@ -115,7 +115,7 @@ export class ModerationEngine extends EventEmitter {
   private checkBlacklist(messageText: string): string | null {
     for (const word of this.blacklist) {
       if (word.length === 0) continue
-      
+
       // Exact word boundary match
       const regex = new RegExp(`\\b${this.escapeRegex(word)}\\b`, 'i')
       if (regex.test(messageText)) {
@@ -127,18 +127,18 @@ export class ModerationEngine extends EventEmitter {
 
   private checkCooldown(userAddress: string, now: number): ModerationAction | null {
     const cooldown = this.userCooldowns.get(userAddress)
-    
+
     if (cooldown) {
       const timeSinceLastMessage = now - cooldown.lastMessageTime
       const cooldownMs = this.cooldownSeconds * 1000
-      
+
       if (timeSinceLastMessage < cooldownMs) {
         const remainingSeconds = Math.ceil((cooldownMs - timeSinceLastMessage) / 1000)
-        
+
         // Increase warning count
         cooldown.warnings++
         cooldown.messageCount++
-        
+
         // Delete message if too many warnings
         if (cooldown.warnings >= 3) {
           return {
@@ -147,7 +147,7 @@ export class ModerationEngine extends EventEmitter {
             message: { ...cooldown } as any
           }
         }
-        
+
         return {
           type: 'warn',
           reason: `Cooldown: ${remainingSeconds}s remaining`,
@@ -155,18 +155,18 @@ export class ModerationEngine extends EventEmitter {
         }
       }
     }
-    
+
     return null
   }
 
   private checkSpam(message: ChatMessage): ModerationAction | null {
     const userAddress = message.userAddress
     const cooldown = this.userCooldowns.get(userAddress)
-    
+
     if (cooldown && cooldown.messageCount > 10) {
-      const timeWindow = 5 * 60 * 1000 // 5 minutes
+      // const timeWindow = 5 * 60 * 1000 // 5 minutes
       const recentMessages = cooldown.messageCount
-      
+
       if (recentMessages > 10) {
         return {
           type: 'delete',
@@ -175,7 +175,7 @@ export class ModerationEngine extends EventEmitter {
         }
       }
     }
-    
+
     return null
   }
 
@@ -183,7 +183,7 @@ export class ModerationEngine extends EventEmitter {
     const messageText = message.message
     const capsCount = (messageText.match(/[A-Z]/g) || []).length
     const totalChars = messageText.length
-    
+
     if (totalChars > 10 && capsCount / totalChars > 0.7) {
       return {
         type: 'warn',
@@ -191,17 +191,17 @@ export class ModerationEngine extends EventEmitter {
         message
       }
     }
-    
+
     return null
   }
 
   private updateUserCooldown(userAddress: string, now: number): void {
     const existing = this.userCooldowns.get(userAddress)
-    
+
     if (existing) {
       existing.lastMessageTime = now
       existing.messageCount++
-      
+
       // Reset warnings if enough time has passed
       if (now - existing.lastMessageTime > 10 * 60 * 1000) { // 10 minutes
         existing.warnings = Math.max(0, existing.warnings - 1)
@@ -219,13 +219,13 @@ export class ModerationEngine extends EventEmitter {
   private cleanupCooldowns(): void {
     const now = Date.now()
     const maxAge = 60 * 60 * 1000 // 1 hour
-    
+
     for (const [userAddress, cooldown] of this.userCooldowns.entries()) {
       if (now - cooldown.lastMessageTime > maxAge) {
         this.userCooldowns.delete(userAddress)
       }
     }
-    
+
     this.logger.debug(`Cleaned up cooldowns. Active users: ${this.userCooldowns.size}`)
   }
 

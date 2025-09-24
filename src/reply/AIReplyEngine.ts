@@ -3,12 +3,12 @@
  */
 
 import { EventEmitter } from 'events'
+// Using direct Google TTS URL instead of the library
+// import { getAudioUrl } from 'google-tts-api'
 import OpenAI from 'openai'
-import { generateSpeech } from 'google-tts-api'
-import Speaker from 'speaker'
-import WavDecoder from 'wav'
 import PQueue from 'p-queue'
-import { ChatMessage, AIResponse, VoiceConfig, OBSConfig, Logger } from '../types/index.js'
+import Speaker from 'speaker'
+import { AIResponse, ChatMessage, Logger, OBSConfig, VoiceConfig } from '../types/index.js'
 
 export class AIReplyEngine extends EventEmitter {
   private openai: OpenAI | null = null
@@ -40,7 +40,7 @@ export class AIReplyEngine extends EventEmitter {
     this.voiceConfig = voiceConfig
     this.obsConfig = obsConfig
     this.logger = logger
-    
+
     // Initialize OpenAI if API key provided
     if (openaiApiKey) {
       this.openai = new OpenAI({
@@ -50,7 +50,7 @@ export class AIReplyEngine extends EventEmitter {
     } else {
       this.logger.warn('No OpenAI API key provided - AI replies disabled')
     }
-    
+
     // Initialize reply queue with concurrency limit
     this.replyQueue = new PQueue({ concurrency: 1 })
   }
@@ -68,19 +68,17 @@ export class AIReplyEngine extends EventEmitter {
     await this.replyQueue.add(async () => {
       try {
         const response = await this.generateAIResponse(message)
-        
+
         if (response.shouldReply) {
           this.stats.repliesGenerated++
           this.logger.info(`AI Response: ${response.text}`)
-          
+
           // Send text reply to chat
           this.emit('sendReply', response.text)
-          
-          // Generate and play voice
-          if (this.voiceConfig.enabled) {
-            await this.generateAndPlayVoice(response.text)
-          }
-          
+
+          // Voice generation is handled by the main voice service
+          // Skip voice generation here to avoid conflicts with SimpleVoiceService
+
           // Broadcast to OBS if enabled
           if (this.obsConfig.enabled) {
             await this.broadcastToOBS(response.text)
@@ -102,7 +100,7 @@ export class AIReplyEngine extends EventEmitter {
     this.replyChance = replyChance
     this.voiceConfig = { ...this.voiceConfig, ...voiceConfig }
     this.obsConfig = { ...this.obsConfig, ...obsConfig }
-    
+
     this.logger.info('AI Reply Engine config updated')
   }
 
@@ -121,7 +119,7 @@ export class AIReplyEngine extends EventEmitter {
 
     try {
       this.stats.aiRequests++
-      
+
       const systemPrompt = `You are a helpful AI moderator for a pump.fun token chat. 
       You should respond to chat messages with helpful, engaging, and sometimes humorous comments.
       Keep responses concise (1-2 sentences max) and appropriate for a crypto community.
@@ -144,11 +142,11 @@ export class AIReplyEngine extends EventEmitter {
       })
 
       const responseText = completion.choices[0]?.message?.content?.trim() || ''
-      
+
       // Determine if we should reply based on response quality
-      const shouldReply = responseText.length > 0 && 
-                         !responseText.toLowerCase().includes('i cannot') &&
-                         !responseText.toLowerCase().includes('i should not')
+      const shouldReply = responseText.length > 0 &&
+        !responseText.toLowerCase().includes('i cannot') &&
+        !responseText.toLowerCase().includes('i should not')
 
       return {
         text: responseText,
@@ -156,9 +154,25 @@ export class AIReplyEngine extends EventEmitter {
         confidence: shouldReply ? 0.8 : 0.2,
         reasoning: shouldReply ? 'Generated appropriate response' : 'Response not suitable for chat'
       }
-    } catch (error) {
-      this.logger.error('Error generating AI response:', error)
-      return { text: '', shouldReply: false, confidence: 0, reasoning: 'AI request failed' }
+    } catch (error: any) {
+      if (error.status === 429 || error.code === 'insufficient_quota') {
+        this.logger.warn('⚠️  OpenAI API quota exceeded. AI replies temporarily disabled.')
+        this.logger.info('💡 To fix this:')
+        this.logger.info('   1. Check your OpenAI billing at https://platform.openai.com/account/billing')
+        this.logger.info('   2. Add credits or upgrade your plan')
+        this.logger.info('   3. Restart the bot when quota is restored')
+        return { text: 'AI replies temporarily unavailable due to quota limit.', shouldReply: false, confidence: 0, reasoning: 'Quota exceeded' }
+      } else if (error.status === 401) {
+        this.logger.warn('⚠️  OpenAI API key invalid or expired.')
+        this.logger.info('💡 To fix this:')
+        this.logger.info('   1. Check your API key at https://platform.openai.com/api-keys')
+        this.logger.info('   2. Generate a new key if needed')
+        this.logger.info('   3. Update your configuration')
+        return { text: 'AI replies unavailable due to invalid API key.', shouldReply: false, confidence: 0, reasoning: 'Invalid API key' }
+      } else {
+        this.logger.error('Error generating AI response:', error)
+        return { text: '', shouldReply: false, confidence: 0, reasoning: 'AI request failed' }
+      }
     }
   }
 
@@ -171,24 +185,24 @@ export class AIReplyEngine extends EventEmitter {
     try {
       this.isSpeaking = true
       this.stats.voiceOutputs++
-      
+
       this.logger.debug(`Generating voice for: ${text}`)
-      
-      // Generate speech using Google TTS
-      const audioBuffer = await generateSpeech(text, {
-        lang: this.voiceConfig.language,
-        slow: false,
-        host: 'https://translate.google.com'
-      })
-      
+
+      // Generate speech using Google TTS URL directly
+      const audioUrl = `https://translate.google.com/translate_tts?ie=UTF-8&tl=${this.voiceConfig.language}&client=tw-ob&q=${encodeURIComponent(text)}`
+
+      // Fetch the audio buffer
+      const response = await fetch(audioUrl)
+      const audioBuffer = Buffer.from(await response.arrayBuffer())
+
       // Convert to WAV format for Speaker
       const wavBuffer = await this.convertToWav(audioBuffer)
-      
+
       // Play audio through speakers
       await this.playAudio(wavBuffer)
-      
+
       this.logger.debug('Voice output completed')
-      
+
     } catch (error) {
       this.logger.error('Error generating voice:', error)
     } finally {
@@ -234,18 +248,18 @@ export class AIReplyEngine extends EventEmitter {
 
     try {
       this.stats.obsBroadcasts++
-      
+
       // In a real implementation, you would connect to OBS WebSocket
       // and update a text source or trigger a scene change
       this.logger.debug(`Broadcasting to OBS: ${text}`)
-      
+
       // Example OBS WebSocket integration would go here
       // const obs = new OBSWebSocket()
       // await obs.connect({ address: this.obsConfig.websocketUrl, password: this.obsConfig.password })
       // await obs.setInputSettings(this.obsConfig.sourceName, { text: text })
-      
+
       this.emit('obsBroadcast', text)
-      
+
     } catch (error) {
       this.logger.error('Error broadcasting to OBS:', error)
     }
